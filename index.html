@@ -3,39 +3,42 @@
 <style>
 :root{--bg:#f5f7fa;--panel:#fff;--line:#e2e8f0;--txt:#1e293b;--sub:#64748b;--cyan:#1a6b8a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-size:15px}
-.wrap{max-width:1040px;margin:0 auto;padding:40px 20px 60px}
-h1{font-size:26px;margin:0 0 8px;color:var(--cyan)}
-.sub{color:var(--sub);font-size:13px;line-height:1.7}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:28px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;text-decoration:none;color:var(--txt);box-shadow:0 1px 4px rgba(0,0,0,.05);transition:transform .15s,box-shadow .15s}
+.wrap{max-width:880px;margin:0 auto;padding:48px 20px 60px}
+h1{font-size:27px;margin:0 0 10px;color:var(--cyan)}
+.sub{color:var(--sub);font-size:14px;line-height:1.8}
+.card{display:block;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:28px;margin-top:28px;text-decoration:none;color:var(--txt);box-shadow:0 1px 4px rgba(0,0,0,.05);transition:transform .15s,box-shadow .15s}
 .card:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.1);border-color:var(--cyan)}
-.tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:5px;background:#e0f2f1;color:#00695c;margin-bottom:10px}
-.card h2{font-size:18px;margin:0 0 8px;color:var(--cyan)}
-.card p{color:var(--sub);font-size:13px;line-height:1.7;margin:0}
-.foot{margin-top:34px;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:12px;color:var(--sub);line-height:1.8}
-@media(max-width:720px){.grid{grid-template-columns:1fr}}
+.tag{display:inline-block;font-size:11px;padding:3px 10px;border-radius:5px;background:#e0f2f1;color:#00695c;margin-bottom:12px}
+.card h2{font-size:20px;margin:0 0 10px;color:var(--cyan)}
+.card p{color:var(--sub);font-size:13px;line-height:1.8;margin:0 0 8px}
+.enter{display:inline-block;margin-top:12px;font-size:13px;font-weight:600;color:#fff;background:var(--cyan);padding:8px 18px;border-radius:7px}
+.foot{margin-top:26px;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:12px;color:var(--sub);line-height:1.9}
+.ph-demo{display:flex;flex-wrap:wrap;gap:6px 14px;margin:14px 0 4px;font-size:12px;color:#475569}
+.ph-demo span{display:inline-flex;align-items:center;gap:5px}
+.ph-demo i{width:11px;height:11px;display:inline-block;border-radius:2px}
 </style></head><body><div class="wrap">
 <h1>全球油料作物 NDVI 监测面板</h1>
-<div class="sub">覆盖大豆 / 棕榈油 / 菜籽 / 葵花籽，国家级 + 主产地区双层结构 · 绝对值与距平双视图 · 数据每日自动更新</div>
-<div class="grid">
+<div class="sub">覆盖大豆 / 棕榈油 / 菜籽 / 葵花籽，国家级 + 主产地区双层结构 · 绝对值与距平双视图 · 叠加作物物候日历 · 数据每日自动更新</div>
+
 <a class="card" href="global_oilseed_ndvi.html">
-<span class="tag">NDVI · 植被绿度</span>
+<span class="tag">NASA GLAM · 作物掩膜口径</span>
 <h2>全球油料作物 NDVI 双层面板</h2>
-<p>数据源：NASA GLAM（NOAA-20 VIIRS 8日 500m）+ 作物专用掩膜。按品种看国家级总体，按下钻看主产地区；基准 2018–2025。</p>
-</a>
-<a class="card" href="glam_soybean_ndvi.html">
-<span class="tag">NDVI · 巴西大豆</span>
-<h2>巴西大豆 NDVI（GLAM 大豆掩膜）</h2>
-<p>纯大豆田掩膜口径，7 个主产州逐季曲线，绝对值 / 距平切换。</p>
-</a>
-<a class="card" href="ndvi_seasonality.html">
-<span class="tag">NDVI · 季节性</span>
-<h2>巴西大豆主产区 NDVI 季节性</h2>
-<p>WFP/HDX 州级 MODIS NDVI 相对指数（viq，100=常年），按旬聚合的历年季节性对比。</p>
-</a>
+<p>数据源：NOAA-20 VIIRS 8日 500m NDVI + GEOGLAM 作物专用掩膜 + 行政边界面积加权，基准 2018–2025。按品种看国家级总体，按下钻看主产地区。</p>
+<p><b>新增作物物候日历</b>：每张折线图顶部叠加生育阶段色带（播种 → 出苗 → 开花 → 灌浆 → 收割），与横轴月份一一对应，看曲线的同时即可知道当前处于哪个生长阶段。</p>
+<div class="ph-demo">
+<span><i style="background:#93c5fd"></i>播种</span>
+<span><i style="background:#86efac"></i>出苗</span>
+<span><i style="background:#fcd34d"></i>开花 ★</span>
+<span><i style="background:#fb923c"></i>灌浆 ★</span>
+<span><i style="background:#c4b5fd"></i>收割</span>
+<span style="color:#94a3b8">★ = 需水关键期</span>
 </div>
+<span class="enter">进入面板 →</span>
+</a>
+
 <div class="foot">
-<b>数据口径：</b>NDVI 来自 NASA/GSFC GIMMS GLAM gettbl v4（作物掩膜 + 行政边界面积加权），基准 2018–2025。
-<br><b>更新机制：</b>GitHub Actions 每天两次（北京时间 08:00 / 20:00）检测新观测，有更新则抓取、重建面板并自动提交。
+<b>数据口径：</b>NDVI 来自 NASA/GSFC GIMMS GLAM gettbl v4（作物掩膜 + 行政边界面积加权），基准 2018–2025；国家级/地区级均为掩膜内像素面积加权，非产量加权。<br>
+<b>物候日历：</b>各作物生育阶段月份依据 USDA、Safras、各国农业机构公开资料整理，为典型年份参考，实际随品种、播期与气候波动。<br>
+<b>更新机制：</b>GitHub Actions 每天两次（北京时间 08:00 / 20:00）检测 GLAM 新观测，有更新则抓取、重建面板并自动提交。
 </div>
 </div></body></html>

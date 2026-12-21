@@ -13,6 +13,7 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE / "scripts"))
 import crops_config as C
+import phenology as P
 
 GLAM = BASE / "data" / "glam_crops"
 REG = BASE / "data" / "glam_regions"
@@ -62,7 +63,7 @@ def real_year(r, sm):
     return sy if mm >= sm else sy + 1
 
 
-def make_chart(rows, sm, nm, mode, years):
+def make_chart(rows, sm, nm, mode, years, country_key=None):
     idx = 3 if mode == "abs" else 5
     by_year = {}
     for r in rows:
@@ -72,6 +73,9 @@ def make_chart(rows, sm, nm, mode, years):
         by_year.setdefault(r[0], []).append((pos_in_season(r[1], r[2], sm), r[idx], date_txt, ry))
     W, H = 440, 210
     pl, pr, pt, pb = 38, 8, 10, 28
+    # 顶部留出物候色带的高度
+    band_h = 13
+    chart_top = pt + band_h
     allv = [v for ys in by_year.values() for _, v, _, _ in ys]
     if not allv:
         return '<div class="empty">无数据</div>'
@@ -82,14 +86,27 @@ def make_chart(rows, sm, nm, mode, years):
         pad = max(0.015, (vmax-vmin)*0.15)
         ymin, ymax = vmin-pad, vmax+pad
     def X(p): return pl + p/nm*(W-pl-pr)
-    def Y(v): return H-pb-(v-ymin)/(ymax-ymin)*(H-pt-pb)
+    # 绘图区从 chart_top（物候带下方）到 H-pb
+    def Y(v): return H-pb-(v-ymin)/(ymax-ymin)*((H-pb)-chart_top)
     parts=[]
+    # ===== 物候背景色带（画在最底层）=====
+    phases = P.get_phases(country_key) if country_key else []
+    for pkey, s, e, month in phases:
+        name, color, critical = P.PHASE_META[pkey]
+        s = max(0, min(s, nm)); e = max(0, min(e, nm))
+        if e <= s: continue
+        x0, x1 = X(s), X(e)
+        parts.append(f'<rect x="{x0:.1f}" y="{pt}" width="{x1-x0:.1f}" height="{band_h}" fill="{color}" opacity="0.55"/>')
+        # 色带上的阶段名（空间够才显示）
+        if x1 - x0 >= 26:
+            parts.append(f'<text x="{(x0+x1)/2:.1f}" y="{pt+9.5}" fill="#1e293b" font-size="8" font-weight="600" text-anchor="middle">{name}</text>')
+    # 网格与月份刻度
     step = max(1, nm//6)
     GRID="#dfe5ec"; TXT="#64748b"
     for k in range(0, nm+1, step):
         lab = MONTH_NAMES[(sm-1+k)%12]
         x=X(k)
-        parts.append(f'<line x1="{x:.1f}" y1="{pt}" x2="{x:.1f}" y2="{H-pb}" stroke="{GRID}"/>')
+        parts.append(f'<line x1="{x:.1f}" y1="{chart_top}" x2="{x:.1f}" y2="{H-pb}" stroke="{GRID}"/>')
         parts.append(f'<text x="{x:.1f}" y="{H-pb+13}" fill="{TXT}" font-size="9" text-anchor="middle">{lab}</text>')
     if mode == "anom" and ymin <= 0 <= ymax:
         y0=Y(0)
@@ -184,12 +201,13 @@ def build():
             atxt = f"{anom:+.3f}" if anom is not None else "—"
             cls = "green" if anom and anom>0 else "red" if anom and anom<0 else ""
             tag = '<span class="tag-special">专用掩膜</span>' if mt=="专用" else '<span class="tag-generic">通用掩膜</span>'
+            phleg = P.phase_legend(key)
             h1 += f'''<div class="card">
 <div class="chead"><b>{name}</b><span class="share">全球产量 {share}%</span></div>
 <div class="csub">{tag} · {note}</div>
 <div class="csub">{season_label(c["rows"],sm)} 最新 NDVI 距平 <span class="{cls}">{atxt}</span></div>
-<div class="view-abs">{make_chart(c["rows"],sm,nm,"abs",years)}{mlegend}</div>
-<div class="view-anom" style="display:none">{make_chart(c["rows"],sm,nm,"anom",years)}{mlegend}</div>
+<div class="view-abs">{make_chart(c["rows"],sm,nm,"abs",years,key)}{phleg}{mlegend}</div>
+<div class="view-anom" style="display:none">{make_chart(c["rows"],sm,nm,"anom",years,key)}{phleg}{mlegend}</div>
 </div>'''
         h1 += '</div>'
 
@@ -198,17 +216,19 @@ def build():
     for ri, (country, (sm, nm, mt, mask, regs)) in enumerate(C.REGION_GROUPS.items()):
         tag = '<span class="tag-special">专用掩膜</span>' if mt=="专用" else '<span class="tag-generic">通用掩膜</span>'
         h2 += f'<h2 id="r-{ri}" class="grp-title">{country} <span style="font-size:12px;color:#64748b">{tag}</span>{totop}</h2><div class="grid">'
+        ckey = P.REGION_TO_COUNTRY_KEY.get(country)
         for rname, rid, share in regs:
             fkey = f"{country}__{rname}"
             c = region_data[fkey]
             anom = latest_anom(c["rows"], sm)
             atxt = f"{anom:+.3f}" if anom is not None else "—"
             cls = "green" if anom and anom>0 else "red" if anom and anom<0 else ""
+            phleg = P.phase_legend(ckey)
             h2 += f'''<div class="card">
 <div class="chead"><b>{rname}</b><span class="share">国内约 {share}%</span></div>
 <div class="csub">{season_label(c["rows"],sm)} 最新 NDVI 距平 <span class="{cls}">{atxt}</span></div>
-<div class="view-abs">{make_chart(c["rows"],sm,nm,"abs",years)}{mlegend}</div>
-<div class="view-anom" style="display:none">{make_chart(c["rows"],sm,nm,"anom",years)}{mlegend}</div>
+<div class="view-abs">{make_chart(c["rows"],sm,nm,"abs",years,ckey)}{phleg}{mlegend}</div>
+<div class="view-anom" style="display:none">{make_chart(c["rows"],sm,nm,"anom",years,ckey)}{phleg}{mlegend}</div>
 </div>'''
         h2 += '</div>'
 
@@ -239,6 +259,11 @@ h2.grp-title{{font-size:18px;color:var(--cyan);border-left:4px solid var(--cyan)
 .lg-item{{cursor:pointer;user-select:none;padding:1px 3px;border-radius:3px;transition:opacity .15s}}
 .lg-item:hover{{background:#eef2f6}}
 .lg-item.off{{opacity:.32;text-decoration:line-through}}
+/* 物候日历图例 */
+.ph-lg{{display:flex;flex-wrap:wrap;gap:2px 8px;justify-content:center;margin-top:4px;padding:5px 4px;background:#f8fafc;border:1px dashed #d8e0e8;border-radius:6px}}
+.ph-item{{display:inline-flex;align-items:center;gap:3px;font-size:9px;color:#475569;white-space:nowrap}}
+.ph-item i{{width:9px;height:9px;display:inline-block;border-radius:2px;flex:none}}
+.ph-item em{{font-style:normal;color:#94a3b8;font-size:8px}}
 .panel{{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:16px}}
 .tag-special{{background:#e0f2f1;color:#00695c;padding:1px 7px;border-radius:4px;font-size:10px}}
 .tag-generic{{background:#fef3c7;color:#92400e;padding:1px 7px;border-radius:4px;font-size:10px}}
@@ -266,7 +291,7 @@ h2.grp-title{{font-size:18px;color:var(--cyan);border-left:4px solid var(--cyan)
 <button id="btn-abs" class="active" onclick="setView('abs')">绝对值 NDVI</button>
 <button id="btn-anom" onclick="setView('anom')">距平（vs 常年）</button>
 </div>
-<span class="sub" id="view-desc">纵轴为 NDVI 实际读数（0–1）· 鼠标移到折线点可看日期 · 图例在每张图下方</span>
+<span class="sub" id="view-desc">纵轴为 NDVI 实际读数（0–1）· 图表顶部彩色带为作物物候日历（★=开花/灌浆需水关键期）· 鼠标移到折线点可看日期</span>
 </div>
 {toc}
 
@@ -283,6 +308,7 @@ h2.grp-title{{font-size:18px;color:var(--cyan);border-left:4px solid var(--cyan)
 · <b>专用掩膜</b>=GLAM 作物专用地块掩膜（大豆/菜籽/葵籽/棕榈油），只统计该作物种植区；<b>通用掩膜</b>=GLAM 无该国该作物专用掩膜时用 JRC-EC 全球作物掩膜(含所有作物)，<b>并非纯作物</b>，仅作趋势参考（俄/阿根廷/哈萨克葵籽）。<br>
 · 国家级数据是<b>面积加权</b>的 NDVI 均值，未按产量加权；产量占比仅供标注参考，不参与 NDVI 计算。<br>
 · 跨年作物（大豆、冬菜籽）按生长季起始年分组，横轴为该作物生长季月份。<br>
+· <b>物候日历</b>：每张图顶部的彩色带为作物生育阶段（播种/出苗/开花/灌浆/收割），与横轴月份一一对齐，<b>★标记的开花期与灌浆期是需水关键期</b>，此阶段 NDVI 距平对单产影响最大。月份为典型年份参考，实际随品种、播期与气候波动。<br>
 · 俄罗斯菜籽用欧亚春菜籽掩膜；克拉斯诺达尔因掩膜无覆盖改用斯塔夫罗波尔。<br>
 · NDVI 反映植被绿度，与单产正相关但非等价；过湿、病害、光照不足可能使 NDVI 高而产量受损。
 </div>
@@ -348,11 +374,11 @@ function setView(mode){{
   if(mode==='abs'){{
     abs.forEach(function(e){{e.style.display='block';}});anom.forEach(function(e){{e.style.display='none';}});
     document.getElementById('btn-abs').classList.add('active');document.getElementById('btn-anom').classList.remove('active');
-    document.getElementById('view-desc').textContent='纵轴为 NDVI 实际读数（0–1）· 鼠标移到折线点可看日期 · 图例在每张图下方';
+    document.getElementById('view-desc').textContent='纵轴为 NDVI 实际读数（0–1）· 图表顶部彩色带为作物物候日历（★=开花/灌浆需水关键期）· 鼠标移到折线点可看日期';
   }} else {{
     abs.forEach(function(e){{e.style.display='none';}});anom.forEach(function(e){{e.style.display='block';}});
     document.getElementById('btn-anom').classList.add('active');document.getElementById('btn-abs').classList.remove('active');
-    document.getElementById('view-desc').textContent='纵轴为 NDVI 距常年均值之差（红线=常年0基准）· 鼠标移到折线点可看日期 · 图例在每张图下方';
+    document.getElementById('view-desc').textContent='纵轴为 NDVI 距常年均值之差（红线=常年0基准）· 顶部彩色带为物候日历（★=关键期）· 鼠标移到折线点可看日期';
   }}
   tip.style.display='none';
 }}

@@ -37,7 +37,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/ global_oilseed_ndvi.html
+          git add data/ global_oilseed_ndvi.html scripts/ index.html
           if git diff --cached --quiet; then
             echo "无数据变化，跳过提交"
           else
