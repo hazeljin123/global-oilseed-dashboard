@@ -56,7 +56,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "无数据变化，跳过提交"
           else
-            MSG="自动更新 NDVI+土壤湿度 $(date -u +%Y-%m-%dT%H:%M UTC)"
+            MSG="自动更新 NDVI+土壤湿度 $(date -u +%Y-%m-%dT%H:%M) UTC"
             git commit -m "$MSG"
             git push
             echo "已提交并推送：$MSG"
