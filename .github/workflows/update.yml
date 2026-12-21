@@ -1,7 +1,7 @@
-name: 更新全球油料作物 NDVI + 土壤湿度面板
+name: 更新全球油料作物 NDVI 面板
 
-# 每天检测 GLAM(NDVI) 与 NASA POWER(土壤湿度) 是否发布新观测，
-# 有新数据则重抓、重建面板、自检后自动提交。
+# 每天定时检查 GLAM 是否发布新观测（8天一期），有新数据则重抓并重建面板，然后自动提交。
+# 出差时无需打开 WorkBuddy，GitHub 云端自动完成。
 
 on:
   schedule:
@@ -12,10 +12,6 @@ on:
 
 permissions:
   contents: write      # 允许自动提交数据更新
-
-concurrency:
-  group: dashboard-update
-  cancel-in-progress: false
 
 jobs:
   update:
@@ -29,34 +25,23 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: 抓取 GLAM NDVI 新观测（失败不阻断土壤湿度）
-        id: fetch_ndvi
-        continue-on-error: true
+      - name: 检查并抓取 GLAM 新观测
+        id: fetch
         run: python3 scripts/fetch_all.py
 
-      - name: 抓取 NASA POWER 土壤湿度新观测
-        id: fetch_soil
-        continue-on-error: true
-        run: python3 scripts/fetch_soil.py
-
-      - name: 重建 NDVI 面板
+      - name: 重建面板
+        # 只有数据文件变动时才需要重建；但重建很便宜，始终执行以保证一致
         run: python3 scripts/build_dual.py
-
-      - name: 重建土壤湿度面板
-        run: python3 scripts/build_soil.py
-
-      - name: 产物自检（失败则终止，不推送）
-        run: python3 scripts/validate.py
 
       - name: 提交并推送更新
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/ global_oilseed_ndvi.html global_oilseed_soil.html index.html
+          git add data/ global_oilseed_ndvi.html
           if git diff --cached --quiet; then
             echo "无数据变化，跳过提交"
           else
-            MSG="自动更新 NDVI+土壤湿度 $(date -u +%Y-%m-%dT%H:%M) UTC"
+            MSG="自动更新 NDVI 数据 $(date -u '+%Y-%m-%dT%H:%M UTC')"
             git commit -m "$MSG"
             git push
             echo "已提交并推送：$MSG"

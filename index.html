@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>全球油料作物监测面板 · NDVI + 土壤湿度</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>全球油料作物 NDVI 监测面板</title>
 <style>
-:root{--bg:#f5f7fa;--panel:#fff;--line:#e2e8f0;--txt:#1e293b;--sub:#64748b;--cyan:#1a6b8a;--amber:#b45309}
+:root{--bg:#f5f7fa;--panel:#fff;--line:#e2e8f0;--txt:#1e293b;--sub:#64748b;--cyan:#1a6b8a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-size:15px}
 .wrap{max-width:1040px;margin:0 auto;padding:40px 20px 60px}
 h1{font-size:26px;margin:0 0 8px;color:var(--cyan)}
@@ -10,38 +10,32 @@ h1{font-size:26px;margin:0 0 8px;color:var(--cyan)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;text-decoration:none;color:var(--txt);box-shadow:0 1px 4px rgba(0,0,0,.05);transition:transform .15s,box-shadow .15s}
 .card:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.1);border-color:var(--cyan)}
 .tag{display:inline-block;font-size:11px;padding:2px 9px;border-radius:5px;background:#e0f2f1;color:#00695c;margin-bottom:10px}
-.tag.ndvi{background:#e0f2f1;color:#00695c}.tag.soil{background:#fef3c7;color:#92400e}
 .card h2{font-size:18px;margin:0 0 8px;color:var(--cyan)}
 .card p{color:var(--sub);font-size:13px;line-height:1.7;margin:0}
 .foot{margin-top:34px;padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:12px;color:var(--sub);line-height:1.8}
 @media(max-width:720px){.grid{grid-template-columns:1fr}}
 </style></head><body><div class="wrap">
-<h1>全球油料作物监测面板</h1>
+<h1>全球油料作物 NDVI 监测面板</h1>
 <div class="sub">覆盖大豆 / 棕榈油 / 菜籽 / 葵花籽，国家级 + 主产地区双层结构 · 绝对值与距平双视图 · 数据每日自动更新</div>
 <div class="grid">
 <a class="card" href="global_oilseed_ndvi.html">
-<span class="tag ndvi">NDVI · 植被绿度</span>
+<span class="tag">NDVI · 植被绿度</span>
 <h2>全球油料作物 NDVI 双层面板</h2>
 <p>数据源：NASA GLAM（NOAA-20 VIIRS 8日 500m）+ 作物专用掩膜。按品种看国家级总体，按下钻看主产地区；基准 2018–2025。</p>
 </a>
-<a class="card" href="global_oilseed_soil.html">
-<span class="tag soil">土壤湿度 · 根区水分</span>
-<h2>全球油料作物 土壤湿度双层面板</h2>
-<p>数据源：NASA POWER / MERRA-2 根区土壤湿度（0–100cm）。同一批作物、国家与地区、同一生长季；距平基准 2018–2025。</p>
-</a>
 <a class="card" href="glam_soybean_ndvi.html">
-<span class="tag ndvi">NDVI · 巴西大豆</span>
+<span class="tag">NDVI · 巴西大豆</span>
 <h2>巴西大豆 NDVI（GLAM 大豆掩膜）</h2>
-<p>纯大豆田掩膜口径，7 个主产州逐季曲线，绝对值 / 距平切换。数据至 2026-12-18。</p>
+<p>纯大豆田掩膜口径，7 个主产州逐季曲线，绝对值 / 距平切换。</p>
 </a>
 <a class="card" href="ndvi_seasonality.html">
-<span class="tag ndvi">NDVI · 季节性</span>
+<span class="tag">NDVI · 季节性</span>
 <h2>巴西大豆主产区 NDVI 季节性</h2>
 <p>WFP/HDX 州级 MODIS NDVI 相对指数（viq，100=常年），按旬聚合的历年季节性对比。</p>
 </a>
 </div>
 <div class="foot">
-<b>数据口径：</b>NDVI 来自 NASA/GSFC GIMMS GLAM gettbl v4（作物掩膜 + 行政边界面积加权）；土壤湿度来自 NASA POWER Daily API（MERRA-2 再分析，0.5° 格点，主产区代表点）。GLAM 官方 API 只提供 NDVI 时序；其地图虽展示 Copernicus 土壤水指数，但无公开时序接口，故土壤湿度采用同属 NASA 体系的 MERRA-2 根区土壤湿度。两个面板共享 2018–2025 基准期。
+<b>数据口径：</b>NDVI 来自 NASA/GSFC GIMMS GLAM gettbl v4（作物掩膜 + 行政边界面积加权），基准 2018–2025。
 <br><b>更新机制：</b>GitHub Actions 每天两次（北京时间 08:00 / 20:00）检测新观测，有更新则抓取、重建面板并自动提交。
 </div>
 </div></body></html>
