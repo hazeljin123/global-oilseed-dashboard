@@ -4,7 +4,7 @@
 全球油料作物 NDVI 双层面板（USDA/NASA GLAM 作物掩膜口径）
 第一层：按品种分组 → 各国国家级总体 NDVI（国家级边界 + 作物掩膜面积加权）
 第二层：按国家分组 → 主产地区 NDVI（州/省级边界 + 同一掩膜）
-物候阶段色带置于图顶部（★=关键期）；年份图例仅棕榈保留。配置统一读 crops_config.py。
+物候阶段色带置于图顶部（★=关键期，棕榈除外）；年份图例置于每张图下方。配置统一读 crops_config.py。
 输出：brazil_ndvi/global_oilseed_ndvi.html
 """
 import sys
@@ -79,8 +79,9 @@ def make_chart(rows, sm, nm, mode, years, country_key=None):
         by_year.setdefault(r[0], []).append((pos_in_season(r[1], r[2], sm), r[idx], date_txt, ry))
     W, H = 440, 210
     pl, pr, pt, pb = 38, 8, 10, 28
-    # 顶部留出物候色带的高度
-    band_h = 13
+    # 仅在有物候色带时顶部留高度；棕榈无物候阶段，绘图区占满
+    phases = P.get_phases(country_key) if country_key else []
+    band_h = 13 if phases else 0
     chart_top = pt + band_h
     allv = [v for ys in by_year.values() for _, v, _, _ in ys]
     if not allv:
@@ -96,7 +97,6 @@ def make_chart(rows, sm, nm, mode, years, country_key=None):
     def Y(v): return H-pb-(v-ymin)/(ymax-ymin)*((H-pb)-chart_top)
     parts=[]
     # ===== 物候背景色带（画在最底层）=====
-    phases = P.get_phases(country_key) if country_key else []
     for pkey, s, e, month in phases:
         name, color, critical = P.PHASE_META[pkey]
         s = max(0, min(s, nm)); e = max(0, min(e, nm))
@@ -184,12 +184,8 @@ def build():
     allrows = [r for c in country_data.values() for r in c["rows"]] + [r for c in region_data.values() for r in c["rows"]]
     years = sorted({r[0] for r in allrows})
     mlegend = mini_legend(years)
-    # 图例显示规则：底部物候图例全部取消（阶段信息已在顶部色带上）；
-    # 年份图例仅棕榈保留（热带全年无物候色带，靠年份图例区分折线）。
-    def leg_key(ckey):
-        return ckey if ckey in ("id_palm", "my_palm") else None
-    def year_legend(ckey):
-        return mlegend if ckey in ("id_palm", "my_palm") else ""
+    # 图例显示规则：每张图下方保留年份图例（点击可隐藏/恢复对应年份折线）；
+    # 底部物候图例已取消，阶段信息在顶部色带上（棕榈无物候色带）。
 
     # 目录（锚点）
     toc_country = "".join(
@@ -215,13 +211,12 @@ def build():
             atxt = f"{anom:+.3f}" if anom is not None else "—"
             cls = "green" if anom and anom>0 else "red" if anom and anom<0 else ""
             tag = '<span class="tag-special">专用掩膜</span>' if mt=="专用" else '<span class="tag-generic">通用掩膜</span>'
-            yleg = year_legend(key)
             h1 += f'''<div class="card">
 <div class="chead"><b>{name}</b><span class="share">全球产量 {share}%</span></div>
 <div class="csub">{tag} · {note}</div>
 <div class="csub">{season_label(c["rows"],sm)} 最新 NDVI 距平 <span class="{cls}">{atxt}</span></div>
-<div class="view-abs">{make_chart(c["rows"],sm,nm,"abs",years,key)}{yleg}</div>
-<div class="view-anom" style="display:none">{make_chart(c["rows"],sm,nm,"anom",years,key)}{yleg}</div>
+<div class="view-abs">{make_chart(c["rows"],sm,nm,"abs",years,key)}{mlegend}</div>
+<div class="view-anom" style="display:none">{make_chart(c["rows"],sm,nm,"anom",years,key)}{mlegend}</div>
 </div>'''
         h1 += '</div>'
 
@@ -237,12 +232,11 @@ def build():
             anom = latest_anom(c["rows"], sm)
             atxt = f"{anom:+.3f}" if anom is not None else "—"
             cls = "green" if anom and anom>0 else "red" if anom and anom<0 else ""
-            yleg = year_legend(ckey)
             h2 += f'''<div class="card">
 <div class="chead"><b>{rname}</b><span class="share">国内约 {share}%</span></div>
 <div class="csub">{season_label(c["rows"],sm)} 最新 NDVI 距平 <span class="{cls}">{atxt}</span></div>
-<div class="view-abs">{make_chart(c["rows"],sm,nm,"abs",years,ckey)}{yleg}</div>
-<div class="view-anom" style="display:none">{make_chart(c["rows"],sm,nm,"anom",years,ckey)}{yleg}</div>
+<div class="view-abs">{make_chart(c["rows"],sm,nm,"abs",years,ckey)}{mlegend}</div>
+<div class="view-anom" style="display:none">{make_chart(c["rows"],sm,nm,"anom",years,ckey)}{mlegend}</div>
 </div>'''
         h2 += '</div>'
 
@@ -322,7 +316,7 @@ h2.grp-title{{font-size:18px;color:var(--cyan);border-left:4px solid var(--cyan)
 · <b>专用掩膜</b>=GLAM 作物专用地块掩膜（大豆/菜籽/葵籽/棕榈油），只统计该作物种植区；<b>通用掩膜</b>=GLAM 无该国该作物专用掩膜时用 JRC-EC 全球作物掩膜(含所有作物)，<b>并非纯作物</b>，仅作趋势参考（俄/阿根廷/哈萨克葵籽）。<br>
 · 国家级数据是<b>面积加权</b>的 NDVI 均值，未按产量加权；产量占比仅供标注参考，不参与 NDVI 计算。<br>
 · 跨年作物（大豆、冬菜籽）按生长季起始年分组，横轴为该作物生长季月份。<br>
-· <b>物候日历</b>：每张图顶部的彩色带为作物生育阶段（播种/出苗/开花/灌浆/收割），与横轴月份一一对齐，<b>★标记的开花期与灌浆期是需水关键期</b>，此阶段 NDVI 距平对单产影响最大。月份为典型年份参考，实际随品种、播期与气候波动。<br>
+· <b>物候日历</b>：非棕榈作物图顶部的彩色带为作物生育阶段（播种/出苗/开花/灌浆/收割），与横轴月份一一对齐，<b>★标记的开花期与灌浆期是需水关键期</b>，此阶段 NDVI 距平对单产影响最大。棕榈油为热带全年挂果、无明显季节分期，故不画物候色带。月份为典型年份参考，实际随品种、播期与气候波动。<br>
 · 俄罗斯菜籽用欧亚春菜籽掩膜；克拉斯诺达尔因掩膜无覆盖改用斯塔夫罗波尔。<br>
 · NDVI 反映植被绿度，与单产正相关但非等价；过湿、病害、光照不足可能使 NDVI 高而产量受损。
 </div>
