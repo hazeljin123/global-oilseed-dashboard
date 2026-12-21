@@ -4,7 +4,7 @@
 全球油料作物 NDVI 双层面板（USDA/NASA GLAM 作物掩膜口径）
 第一层：按品种分组 → 各国国家级总体 NDVI（国家级边界 + 作物掩膜面积加权）
 第二层：按国家分组 → 主产地区 NDVI（州/省级边界 + 同一掩膜）
-年份图例置于每张图下方。配置统一读 crops_config.py。
+物候阶段色带置于图顶部（★=关键期）；年份图例仅棕榈保留。配置统一读 crops_config.py。
 输出：brazil_ndvi/global_oilseed_ndvi.html
 """
 import sys
@@ -27,7 +27,7 @@ PALETTE = {
 MONTH_NAMES = ["1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"]
 
 
-def load_rows(path, sm):
+def load_rows(path, sm, nm=None):
     if not path.exists():
         return []
     lines = path.read_text(encoding="utf-8").splitlines()
@@ -47,6 +47,12 @@ def load_rows(path, sm):
         try:
             yy, mm, dd = int(ds[:4]), int(ds[5:7]), int(ds[8:10])
         except Exception:
+            continue
+        # 过滤跨年边界野点：GLAM 每年会多返回一条“生长季起始月前一期”的观测
+        # （如 5 月起始作物混入 4-30、11 月起始作物混入 10-31），
+        # 其 pos 落在 [nm, 12] 区间，属下一生长季，画进本季会把折线拉出图外。
+        pos = pos_in_season(mm, dd, sm)
+        if nm is not None and (pos < -0.01 or pos > nm + 0.01):
             continue
         season_year = int(parts[0][:4]) if mm >= sm else int(parts[0][:4]) - 1
         out.append((season_year, mm, dd, sample, mean, anom))
@@ -97,9 +103,11 @@ def make_chart(rows, sm, nm, mode, years, country_key=None):
         if e <= s: continue
         x0, x1 = X(s), X(e)
         parts.append(f'<rect x="{x0:.1f}" y="{pt}" width="{x1-x0:.1f}" height="{band_h}" fill="{color}" opacity="0.55"/>')
-        # 色带上的阶段名（空间够才显示）
-        if x1 - x0 >= 26:
-            parts.append(f'<text x="{(x0+x1)/2:.1f}" y="{pt+9.5}" fill="#1e293b" font-size="8" font-weight="600" text-anchor="middle">{name}</text>')
+        # 色带上的阶段名（空间够才显示）；棕榈"全年"不显示字样
+        # 关键期（开花/灌浆）加★，因底部物候图例已取消，关键期标记移到色带上
+        if pkey != "annual" and x1 - x0 >= 26:
+            label = name + ("★" if critical else "")
+            parts.append(f'<text x="{(x0+x1)/2:.1f}" y="{pt+9.5}" fill="#1e293b" font-size="8" font-weight="600" text-anchor="middle">{label}</text>')
     # 网格与月份刻度
     step = max(1, nm//6)
     GRID="#dfe5ec"; TXT="#64748b"
@@ -166,16 +174,22 @@ def build():
     country_data = {}
     for grp, items in C.COUNTRY_GROUPS.items():
         for key, name, share, mt, mask, cid, sm, nm, note in items:
-            country_data[key] = {"rows": load_rows(GLAM/f"{key}.csv", sm), "sm": sm, "nm": nm}
+            country_data[key] = {"rows": load_rows(GLAM/f"{key}.csv", sm, nm), "sm": sm, "nm": nm}
     # 地区级
     region_data = {}
     for country, (sm, nm, mt, mask, regs) in C.REGION_GROUPS.items():
         for rname, rid, share in regs:
             fkey = f"{country}__{rname}"
-            region_data[fkey] = {"rows": load_rows(REG/f"{fkey}.csv", sm), "sm": sm, "nm": nm}
+            region_data[fkey] = {"rows": load_rows(REG/f"{fkey}.csv", sm, nm), "sm": sm, "nm": nm}
     allrows = [r for c in country_data.values() for r in c["rows"]] + [r for c in region_data.values() for r in c["rows"]]
     years = sorted({r[0] for r in allrows})
     mlegend = mini_legend(years)
+    # 图例显示规则：底部物候图例全部取消（阶段信息已在顶部色带上）；
+    # 年份图例仅棕榈保留（热带全年无物候色带，靠年份图例区分折线）。
+    def leg_key(ckey):
+        return ckey if ckey in ("id_palm", "my_palm") else None
+    def year_legend(ckey):
+        return mlegend if ckey in ("id_palm", "my_palm") else ""
 
     # 目录（锚点）
     toc_country = "".join(
@@ -201,13 +215,13 @@ def build():
             atxt = f"{anom:+.3f}" if anom is not None else "—"
             cls = "green" if anom and anom>0 else "red" if anom and anom<0 else ""
             tag = '<span class="tag-special">专用掩膜</span>' if mt=="专用" else '<span class="tag-generic">通用掩膜</span>'
-            phleg = P.phase_legend(key)
+            yleg = year_legend(key)
             h1 += f'''<div class="card">
 <div class="chead"><b>{name}</b><span class="share">全球产量 {share}%</span></div>
 <div class="csub">{tag} · {note}</div>
 <div class="csub">{season_label(c["rows"],sm)} 最新 NDVI 距平 <span class="{cls}">{atxt}</span></div>
-<div class="view-abs">{make_chart(c["rows"],sm,nm,"abs",years,key)}{phleg}{mlegend}</div>
-<div class="view-anom" style="display:none">{make_chart(c["rows"],sm,nm,"anom",years,key)}{phleg}{mlegend}</div>
+<div class="view-abs">{make_chart(c["rows"],sm,nm,"abs",years,key)}{yleg}</div>
+<div class="view-anom" style="display:none">{make_chart(c["rows"],sm,nm,"anom",years,key)}{yleg}</div>
 </div>'''
         h1 += '</div>'
 
@@ -223,12 +237,12 @@ def build():
             anom = latest_anom(c["rows"], sm)
             atxt = f"{anom:+.3f}" if anom is not None else "—"
             cls = "green" if anom and anom>0 else "red" if anom and anom<0 else ""
-            phleg = P.phase_legend(ckey)
+            yleg = year_legend(ckey)
             h2 += f'''<div class="card">
 <div class="chead"><b>{rname}</b><span class="share">国内约 {share}%</span></div>
 <div class="csub">{season_label(c["rows"],sm)} 最新 NDVI 距平 <span class="{cls}">{atxt}</span></div>
-<div class="view-abs">{make_chart(c["rows"],sm,nm,"abs",years,ckey)}{phleg}{mlegend}</div>
-<div class="view-anom" style="display:none">{make_chart(c["rows"],sm,nm,"anom",years,ckey)}{phleg}{mlegend}</div>
+<div class="view-abs">{make_chart(c["rows"],sm,nm,"abs",years,ckey)}{yleg}</div>
+<div class="view-anom" style="display:none">{make_chart(c["rows"],sm,nm,"anom",years,ckey)}{yleg}</div>
 </div>'''
         h2 += '</div>'
 
