@@ -1,0 +1,63 @@
+name: 更新全球油料作物 NDVI + 土壤湿度面板
+
+# 每天检测 GLAM(NDVI) 与 NASA POWER(土壤湿度) 是否发布新观测，
+# 有新数据则重抓、重建面板、自检后自动提交。
+
+on:
+  schedule:
+    # UTC 时间。下列为北京时间 08:00 / 20:00 各检查一次（UTC+8）
+    - cron: '0 0 * * *'
+    - cron: '0 12 * * *'
+  workflow_dispatch:   # 允许在 Actions 页面手动点击运行
+
+permissions:
+  contents: write      # 允许自动提交数据更新
+
+concurrency:
+  group: dashboard-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 抓取 GLAM NDVI 新观测（失败不阻断土壤湿度）
+        id: fetch_ndvi
+        continue-on-error: true
+        run: python3 scripts/fetch_all.py
+
+      - name: 抓取 NASA POWER 土壤湿度新观测
+        id: fetch_soil
+        continue-on-error: true
+        run: python3 scripts/fetch_soil.py
+
+      - name: 重建 NDVI 面板
+        run: python3 scripts/build_dual.py
+
+      - name: 重建土壤湿度面板
+        run: python3 scripts/build_soil.py
+
+      - name: 产物自检（失败则终止，不推送）
+        run: python3 scripts/validate.py
+
+      - name: 提交并推送更新
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/ global_oilseed_ndvi.html global_oilseed_soil.html index.html
+          if git diff --cached --quiet; then
+            echo "无数据变化，跳过提交"
+          else
+            MSG="自动更新 NDVI+土壤湿度 $(date -u +%Y-%m-%dT%H:%M UTC)"
+            git commit -m "$MSG"
+            git push
+            echo "已提交并推送：$MSG"
+          fi
