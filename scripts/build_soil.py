@@ -73,14 +73,19 @@ def aggregate_8day(rows, sm):
     return out
 
 
-def clim_by_doy(power_csv_map):
-    """跨所有序列，按 (mm,dd) 汇总 2018-2025 每日均值（全球统一基准，稳健）。"""
+def clim_by_key(power_csv_map):
+    """每个序列用【自己】2018-2025 的历史算 (mm,dd) 常年基准（±3日滑动）。
+
+    关键：距平 = 本地当日 - 本地常年，绝不能跨所有产区混算全球统一基准。
+    否则气候常态（如印尼常年湿、哈萨克常年干）会被误显示成距平信号。
+    """
     from collections import defaultdict
-    acc = defaultdict(list)
+    clim_all = {}
     for key, sm in power_csv_map.items():
         p = PWR / f"{key}.csv"
         if not p.exists():
             continue
+        acc = defaultdict(list)
         for line in p.read_text(encoding="utf-8").splitlines():
             parts = line.split(",")
             if len(parts) < 3 or parts[0] == "date":
@@ -93,20 +98,20 @@ def clim_by_doy(power_csv_map):
                 root = float(parts[1])
             except ValueError:
                 continue
-            k = (int(ds[4:6]), int(ds[6:8]))
-            acc[k].append(root)
-    # ±3 天滑动，抑制单日噪声
-    clim = {}
-    for mm in range(1, 13):
-        for dd in range(1, 32):
-            vals = []
-            for delta in range(-3, 4):
-                d = datetime(2000, mm, 1) + timedelta(days=dd - 1 + delta)
-                if d.month == mm:
-                    vals += acc.get((mm, d.day), [])
-            if vals:
-                clim[(mm, dd)] = sum(vals) / len(vals)
-    return clim
+            acc[(int(ds[4:6]), int(ds[6:8]))].append(root)
+        # ±3 天滑动，抑制单日噪声
+        clim = {}
+        for mm in range(1, 13):
+            for dd in range(1, 32):
+                vals = []
+                for delta in range(-3, 4):
+                    d = datetime(2000, mm, 1) + timedelta(days=dd - 1 + delta)
+                    if d.month == mm:
+                        vals += acc.get((mm, d.day), [])
+                if vals:
+                    clim[(mm, dd)] = sum(vals) / len(vals)
+        clim_all[key] = clim
+    return clim_all
 
 
 def pos_in_season(mm, dd, sm):
@@ -211,21 +216,22 @@ def build():
         cmap[k] = sm
     for k, sm, nm in S.region_tasks():
         cmap[k] = sm
-    clim = clim_by_doy(cmap)
+    clim_map = clim_by_key(cmap)
 
-    def enrich(rows):
+    def enrich(rows, key):
+        cl = clim_map.get(key, {})
         out = []
         for sy, mm, dd, root, top in rows:
-            base = clim.get((mm, dd))
+            base = cl.get((mm, dd))
             anom = (root - base) if base is not None else None
             out.append((sy, mm, dd, root, top, anom))
         return out
 
     country_data, region_data = {}, {}
     for k, n, s, sm, nm in S.country_tasks():
-        country_data[k] = {"rows": enrich(aggregate_8day(load_rows(k, sm), sm)), "sm": sm, "nm": nm}
+        country_data[k] = {"rows": enrich(aggregate_8day(load_rows(k, sm), sm), k), "sm": sm, "nm": nm}
     for k, sm, nm in S.region_tasks():
-        region_data[k] = {"rows": enrich(aggregate_8day(load_rows(k, sm), sm)), "sm": sm, "nm": nm}
+        region_data[k] = {"rows": enrich(aggregate_8day(load_rows(k, sm), sm), k), "sm": sm, "nm": nm}
 
     allrows = [r for c in country_data.values() for r in c["rows"]] + \
               [r for c in region_data.values() for r in c["rows"]]
@@ -251,8 +257,8 @@ def build():
             h1 += f'''<div class="card">
 <div class="chead"><b>{name}</b><span class="share">全球产量 {share}%</span></div>
 <div class="csub">{season_label(c["rows"],sm)} 根区土壤湿度距平 <span class="{cls}">{atxt}</span></div>
-<div class="view-abs">{make_chart(c["rows"],sm,nm,"abs",years,clim)}{mlegend}</div>
-<div class="view-anom" style="display:none">{make_chart(c["rows"],sm,nm,"anom",years,clim)}{mlegend}</div>
+<div class="view-abs">{make_chart(c["rows"],sm,nm,"abs",years,clim_map)}{mlegend}</div>
+<div class="view-anom" style="display:none">{make_chart(c["rows"],sm,nm,"anom",years,clim_map)}{mlegend}</div>
 </div>'''
         h1 += '</div>'
 
@@ -268,8 +274,8 @@ def build():
             h2 += f'''<div class="card">
 <div class="chead"><b>{rname}</b><span class="share">国内约 {share}%</span></div>
 <div class="csub">{season_label(c["rows"],sm)} 根区土壤湿度距平 <span class="{cls}">{atxt}</span></div>
-<div class="view-abs">{make_chart(c["rows"],sm,nm,"abs",years,clim)}{mlegend}</div>
-<div class="view-anom" style="display:none">{make_chart(c["rows"],sm,nm,"anom",years,clim)}{mlegend}</div>
+<div class="view-abs">{make_chart(c["rows"],sm,nm,"abs",years,clim_map)}{mlegend}</div>
+<div class="view-anom" style="display:none">{make_chart(c["rows"],sm,nm,"anom",years,clim_map)}{mlegend}</div>
 </div>'''
         h2 += '</div>'
 
@@ -323,7 +329,7 @@ h2.grp-title{{font-size:18px;color:var(--cyan);border-left:4px solid var(--cyan)
 @media(max-width:600px){{.grid{{grid-template-columns:1fr}}}}
 </style></head><body><div id="top"></div><div class="wrap">
 <h1>全球主要油料作物 土壤湿度 — NASA POWER / MERRA-2</h1>
-<div class="sub">根区土壤湿度(GWETROOT, m³/m³ 饱和度分数) · 主产区代表点日值 · 基准 {B0}–{B1} · 数据至 {last_fmt} · 距平=当日减常年(±3日滑动均值)</div>
+<div class="sub">根区土壤湿度(GWETROOT, m³/m³ 饱和度分数) · 主产区代表点格点值（非作物掩膜）· 各产区自身 {B0}–{B1} 常年基准 · 数据至 {last_fmt} · 距平=当日减本地常年(±3日滑动均值)</div>
 <div class="panel">
 <div class="toggle">
 <button id="btn-abs" class="active" onclick="setView('abs')">绝对值 土壤湿度</button>
@@ -341,8 +347,8 @@ h2.grp-title{{font-size:18px;color:var(--cyan);border-left:4px solid var(--cyan)
 <div class="panel sub" style="margin-top:28px;line-height:1.8">
 <b>口径说明：</b><br>
 · <b>数据源</b>：NASA POWER Daily API（MERRA-2 再分析），参数 GWETROOT（根区 0–100cm 土壤湿度，饱和度分数）。GLAM 官方 API 仅提供 NDVI 时序，其地图虽展示 Copernicus 土壤水指数(SWI)，但无公开时序接口，故采用同属 NASA 体系、可程序化日更的 MERRA-2 根区土壤湿度。<br>
-· <b>距平基准</b>：{B0}–{B1} 年同日均值（±3 日滑动），与 NDVI 面板基准一致；正值=偏湿，负值=偏干。<br>
-· <b>代表点</b>：POWER 为格点数据，无作物掩膜。每个作物/地区取主产带中心点，反映该区水分趋势，非产量加权评估。<br>
+· <b>距平基准</b>：每个产区用【自身】{B0}–{B1} 年同日均值（±3 日滑动）作常年基准，正值=偏湿，负值=偏干。已修正为本地基准，不再混用全球平均——否则印尼棕榈会永远显示偏湿、哈萨克葵籽永远显示偏干（那是气候常态，不是距平）。<br>
+· <b>代表点（重要口径限制）</b>：POWER 为 0.5° 格点再分析数据，<b>没有作物掩膜</b>。每个作物/地区取主产带中心一个代表点，反映的是该点水分趋势，不等于"该作物种植区内的面积加权土壤湿度"，也不做产量加权。<br>
 · 土壤湿度反映作物根区水分供给，过湿(涝渍)与过干(干旱)均不利于生长；需结合 NDVI 与天气综合判断。
 </div>
 </div>
