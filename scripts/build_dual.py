@@ -8,6 +8,7 @@
 输出：brazil_ndvi/global_oilseed_ndvi.html
 """
 import sys
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent
@@ -169,6 +170,19 @@ def season_label(rows, sm):
     return f"{sy}年" if sm==1 else f"{sy}/{str(sy+1)[-2:]} 季"
 
 
+def latest_obs_date():
+    """扫描全部 CSV 的实际最新观测结束日（第3列 END DATE），不写死日期。"""
+    last = ""
+    for d in (GLAM, REG):
+        for p in d.glob("*.csv"):
+            for l in p.read_text(encoding="utf-8").splitlines():
+                parts = l.split(",")
+                if len(parts) >= 3 and parts[0][:4].isdigit() and len(parts[2]) == 10:
+                    if parts[2] > last:
+                        last = parts[2]
+    return last or "未知"
+
+
 def build():
     # 国家级
     country_data = {}
@@ -184,6 +198,8 @@ def build():
     allrows = [r for c in country_data.values() for r in c["rows"]] + [r for c in region_data.values() for r in c["rows"]]
     years = sorted({r[0] for r in allrows})
     mlegend = mini_legend(years)
+    obs_date = latest_obs_date()
+    check_at = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
     # 图例显示规则：每张图下方保留年份图例（点击可隐藏/恢复对应年份折线）；
     # 底部物候图例已取消，阶段信息在顶部色带上（棕榈无物候色带）。
 
@@ -253,6 +269,13 @@ h2.grp-title{{font-size:18px;color:var(--cyan);border-left:4px solid var(--cyan)
 .layer-title{{font-size:20px;color:#fff;background:var(--cyan);border-radius:10px;padding:14px 18px;margin-top:36px}}
 .layer-title .num{{display:inline-block;background:rgba(255,255,255,.25);color:#fff;border-radius:6px;padding:2px 9px;font-size:14px;font-weight:700;margin-right:10px}}
 .sub{{color:var(--sub);font-size:12px}}
+/* 每日更新状态栏：区分「数据实际截止日」与「页面自动检查时间」 */
+.update-bar{{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 6px;padding:9px 14px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;font-size:12px;color:#065f46}}
+.ub-dot{{width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.18);flex:none}}
+.ub-main b{{font-size:13px;color:#047857;font-weight:700}}
+.ub-sep{{color:#6ee7b7}}
+.ub-sub{{color:#047857;font-weight:600}}
+.ub-note{{color:#047857;opacity:.75}}
 .grid{{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}}
 .card{{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.04)}}
 .chead{{display:flex;align-items:center;gap:8px}}
@@ -293,7 +316,15 @@ h2.grp-title{{font-size:18px;color:var(--cyan);border-left:4px solid var(--cyan)
 @media(max-width:600px){{.grid{{grid-template-columns:1fr}}}}
 </style></head><body><div id="top"></div><div class="wrap">
 <h1>全球主要油料作物 NDVI — USDA/NASA GLAM 双层面板</h1>
-<div class="sub">NOAA-20 VIIRS 8日 500m · 基准 2018–2025 · 数据至 2026-12-18 · 按品种看国家总体，按下钻看主产地区</div>
+<div class="update-bar">
+<span class="ub-dot"></span>
+<span class="ub-main">数据更新至 <b>{obs_date}</b></span>
+<span class="ub-sep">·</span>
+<span class="ub-sub">每日自动检查 {check_at}（北京时间）</span>
+<span class="ub-sep">·</span>
+<span class="ub-note">GLAM 8 天一期，源端无新观测时数值不变</span>
+</div>
+<div class="sub">NOAA-20 VIIRS 8日 500m · 基准 2018–2025 · 按品种看国家总体，按下钻看主产地区</div>
 <div class="panel">
 <div class="toggle">
 <button id="btn-abs" class="active" onclick="setView('abs')">绝对值 NDVI</button>

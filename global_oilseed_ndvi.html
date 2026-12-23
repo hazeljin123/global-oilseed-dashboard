@@ -11,6 +11,13 @@ h2.grp-title{font-size:18px;color:var(--cyan);border-left:4px solid var(--cyan);
 .layer-title{font-size:20px;color:#fff;background:var(--cyan);border-radius:10px;padding:14px 18px;margin-top:36px}
 .layer-title .num{display:inline-block;background:rgba(255,255,255,.25);color:#fff;border-radius:6px;padding:2px 9px;font-size:14px;font-weight:700;margin-right:10px}
 .sub{color:var(--sub);font-size:12px}
+/* 每日更新状态栏：区分「数据实际截止日」与「页面自动检查时间」 */
+.update-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 6px;padding:9px 14px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;font-size:12px;color:#065f46}
+.ub-dot{width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.18);flex:none}
+.ub-main b{font-size:13px;color:#047857;font-weight:700}
+.ub-sep{color:#6ee7b7}
+.ub-sub{color:#047857;font-weight:600}
+.ub-note{color:#047857;opacity:.75}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
 .chead{display:flex;align-items:center;gap:8px}
@@ -51,7 +58,15 @@ h2.grp-title{font-size:18px;color:var(--cyan);border-left:4px solid var(--cyan);
 @media(max-width:600px){.grid{grid-template-columns:1fr}}
 </style></head><body><div id="top"></div><div class="wrap">
 <h1>全球主要油料作物 NDVI — USDA/NASA GLAM 双层面板</h1>
-<div class="sub">NOAA-20 VIIRS 8日 500m · 基准 2018–2025 · 数据至 2026-12-18 · 按品种看国家总体，按下钻看主产地区</div>
+<div class="update-bar">
+<span class="ub-dot"></span>
+<span class="ub-main">数据更新至 <b>2026-12-18</b></span>
+<span class="ub-sep">·</span>
+<span class="ub-sub">每日自动检查 2026-12-23 19:47（北京时间）</span>
+<span class="ub-sep">·</span>
+<span class="ub-note">GLAM 8 天一期，源端无新观测时数值不变</span>
+</div>
+<div class="sub">NOAA-20 VIIRS 8日 500m · 基准 2018–2025 · 按品种看国家总体，按下钻看主产地区</div>
 <div class="panel">
 <div class="toggle">
 <button id="btn-abs" class="active" onclick="setView('abs')">绝对值 NDVI</button>
